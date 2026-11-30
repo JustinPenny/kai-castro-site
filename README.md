@@ -34,6 +34,27 @@ Security and caching headers live in `customHttp.yml` (CSP, HSTS, frame-deny, no
 permissions policy; a year of caching for `/assets/*`). Headers in that file override any set in
 the Amplify console. Check them after a deploy with `curl -I https://<your-domain>/`.
 
+## Visitor analytics
+
+Visitor counts come from Cloudflare Web Analytics: free, no cookies (so no consent banner),
+works on any host. The beacon loads after the page has finished loading (`src/main.tsx`) and
+only when `VITE_CF_BEACON_TOKEN` is set at build time. To turn it on: in the Cloudflare dashboard
+go to Analytics & Logs -> Web Analytics -> Add a site, enter the site's hostname, copy the
+token from the snippet it shows, and set it as `VITE_CF_BEACON_TOKEN` in the build's
+environment variables. The CSP must allow `https://static.cloudflareinsights.com` (script-src)
+and `https://cloudflareinsights.com` (connect-src); `customHttp.yml` does, for Amplify.
+
+## SEO
+
+`public/robots.txt` allows everything and points at `public/sitemap.xml`; `index.html` has the
+canonical URL. All three use `https://kaicastro.com/`: change them if the site lives at another domain.
+
+## Moving to S3
+
+S3 doesn't read `customHttp.yml`. Put CloudFront in front of the bucket and recreate those
+headers (CSP, HSTS and the rest, plus the year of caching for `/assets/*`) as a CloudFront
+response headers policy, or the site loses them.
+
 ## Performance notes
 
 - Preact (via `preact/compat`) instead of React: same code, ~12 KB of JS gzipped instead of ~64 KB.

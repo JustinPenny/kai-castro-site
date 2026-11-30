@@ -9,12 +9,19 @@ import logo from './assets/bird-logo.svg'
 // s = size (cqw), t = seconds per flight, c = sparkle colour. Each piece gets
 // a new random spot every time its animation loops (every four flights, see
 // @keyframes fly; onAnimationIteration below), except the dashes, dots,
-// lines and waveforms, which keep theirs like road markings.
-type Music = 'quarter' | 'eighth' | 'beamed' | 'half' | 'sharp' | 'flat' | 'clef' | 'whole' | 'sixteenth' | 'natural' | 'rest' | 'bass'
-type Kind = 'sparkle' | 'star' | 'moon' | 'dash' | 'dot' | 'wave' | 'line' | 'swirl' | Music
-const MUSIC: Music[] = ['quarter', 'eighth', 'beamed', 'half', 'sharp', 'flat', 'clef', 'whole', 'sixteenth', 'natural', 'rest', 'bass']
+// lines, swirls, zigzags and waveforms, which keep theirs like road markings.
+type Music =
+  | 'quarter' | 'eighth' | 'beamed' | 'half' | 'sharp' | 'flat' | 'clef' | 'whole' | 'sixteenth'
+  | 'natural' | 'rest' | 'bass' | 'staff' | 'dsharp' | 'fermata' | 'halfrest' | 'dotted' | 'beamed16'
+type Shape = 'triangle' | 'diamond' | 'ring' | 'square' | 'plus'
+type Kind = 'sparkle' | 'star' | 'moon' | 'dash' | 'dot' | 'wave' | 'line' | 'swirl' | 'zigzag' | Music | Shape
+const MUSIC: Music[] = [
+  'quarter', 'eighth', 'beamed', 'half', 'sharp', 'flat', 'clef', 'whole', 'sixteenth',
+  'natural', 'rest', 'bass', 'staff', 'dsharp', 'fermata', 'halfrest', 'dotted', 'beamed16',
+]
+const SHAPES: Shape[] = ['triangle', 'diamond', 'ring', 'square', 'plus']
 // Everything riding the wall lies flat against it; only sparkles float free.
-const FLAT = new Set<Kind>(['star', 'moon', 'dash', 'dot', 'wave', 'line', 'swirl', ...MUSIC])
+const FLAT = new Set<Kind>(['star', 'moon', 'dash', 'dot', 'wave', 'line', 'swirl', 'zigzag', ...MUSIC, ...SHAPES])
 type Deco = { kind: Kind; s: number; t: number; c?: string }
 // Each piece (bar sparkles, which have their own colours) gets one of these at random.
 const FILLS = ['gold', 'black', 'white'].map((f) => `var(--${f}-fill)`)
@@ -51,14 +58,17 @@ const lane = (kind: Kind): CSSProperties => {
   return FLAT.has(kind) ? { translate: at(x, y), rotate: lieOnWall(a) } : { translate: at(x, y) }
 }
 const PIECES: Deco[] = [
-  ...Array.from({ length: 40 }, (_, i) => ({ kind: 'sparkle' as const, s: rand(0.4, 0.9), t: rand(14, 22), c: SPARKLE_COLORS[i % 4] })),
+  ...Array.from({ length: 32 }, (_, i) => ({ kind: 'sparkle' as const, s: rand(0.4, 0.9), t: rand(14, 22), c: SPARKLE_COLORS[i % 4] })),
   { kind: 'moon', s: 5, t: 29 },
   ...Array.from({ length: 5 }, () => ({ kind: 'star' as const, s: rand(1.6, 2.8), t: rand(14, 20) })),
-  ...Array.from({ length: 16 }, () => ({ kind: 'dash' as const, s: rand(1.4, 2.2), t: rand(9.5, 13) })),
+  ...Array.from({ length: 12 }, () => ({ kind: 'dash' as const, s: rand(1.4, 2.2), t: rand(9.5, 13) })),
   ...Array.from({ length: 10 }, () => ({ kind: 'dot' as const, s: rand(1, 1.6), t: rand(11, 16.5) })),
   ...Array.from({ length: 6 }, () => ({ kind: 'wave' as const, s: rand(2.2, 3), t: rand(9.5, 13) })),
   ...Array.from({ length: 8 }, () => ({ kind: 'line' as const, s: rand(0.5, 0.8), t: rand(9.5, 13) })),
   ...Array.from({ length: 6 }, () => ({ kind: 'swirl' as const, s: rand(2.5, 3.5), t: rand(9.5, 13) })),
+  ...Array.from({ length: 4 }, () => ({ kind: 'zigzag' as const, s: rand(1.4, 2), t: rand(9.5, 13) })),
+  // Two of each plain shape.
+  ...SHAPES.flatMap((kind) => Array.from({ length: 2 }, () => ({ kind, s: rand(1.2, 2.2), t: rand(12, 18) }))),
   // Two of each music symbol.
   ...MUSIC.flatMap((kind) => Array.from({ length: 2 }, () => ({ kind, s: rand(2, 3.2), t: rand(14, 20) }))),
 ]
@@ -72,7 +82,7 @@ const DECOR = PIECES.map((d) => ({
   fill: d.kind === 'sparkle' ? undefined : FILLS[Math.floor(Math.random() * FILLS.length)],
   place: lane(d.kind),
 }))
-const RELANE = new Set<Kind>(['sparkle', 'star', 'moon', ...MUSIC])
+const RELANE = new Set<Kind>(['sparkle', 'star', 'moon', ...MUSIC, ...SHAPES])
 
 // The intro plays on the first load, then not again until INTRO_EVERY_MS has
 // passed since it last played (so refreshes skip it). Decided once per page load.
