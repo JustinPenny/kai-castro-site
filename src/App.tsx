@@ -1,5 +1,6 @@
 import { memo, useEffect, useRef, useState, type CSSProperties } from 'react'
 import Screen, { type Nav } from './Screen'
+import Ribbons from './Ribbons'
 import logo from './assets/bird-logo.svg'
 
 // The sky is a tunnel (see .sky / .deco in App.css): an egg-shaped corridor,
@@ -24,8 +25,9 @@ const SHAPES: Shape[] = ['triangle', 'diamond', 'ring', 'square', 'plus']
 const FLAT = new Set<Kind>(['star', 'moon', 'dash', 'dot', 'wave', 'line', 'swirl', 'zigzag', ...MUSIC, ...SHAPES])
 type Deco = { kind: Kind; s: number; t: number; c?: string }
 // Each piece (bar sparkles, which have their own colours) gets one of these at random.
-const FILLS = ['gold', 'black', 'white'].map((f) => `var(--${f}-fill)`)
-const SPARKLE_COLORS = ['#fff', '#fff', '#8fe0ff', '#ffb6f0']
+const FILLS = ['gold', 'black', 'plum'].map((f) => `var(--${f}-fill)`)
+// White is kept for the morphing ribbons (Ribbons.tsx); even the sparkles' glints aren't white.
+const SPARKLE_COLORS = ['#ffe6a6', '#ffe6a6', '#8fe0ff', '#ffb6f0']
 const rand = (min: number, max: number) => min + Math.random() * (max - min)
 // The corridor's cross-section, in cqw from the vanishing point: half-width,
 // and height above and below (the egg is fuller at the top, like the shell).
@@ -47,9 +49,37 @@ const lieOnWall = (a: number) => {
 }
 // Where a piece flies (its centre on that spot; - 50% centres it).
 const at = (x: number, y: number) => `calc(${x.toFixed(1)}cqw - 50%) calc(${y.toFixed(1)}cqw - 50%)`
-const lane = (kind: Kind): CSSProperties => {
-  // The moon keeps to the upper wall.
-  const a = kind === 'moon' ? rand(-2.6, -0.5) : rand(0, 2 * Math.PI)
+// Where each piece sits round the wall (its angle), by piece, so a new spot
+// can keep clear of the others: of a few random angles, take the one farthest
+// from pieces of the same kind (and, less strongly, from any piece). Without
+// this, pieces of one kind often bunched up side by side.
+const spots: { kind: Kind; a: number }[] = []
+const gap = (x: number, y: number) => {
+  const d = Math.abs(x - y) % (2 * Math.PI)
+  return Math.min(d, 2 * Math.PI - d)
+}
+const pickAngle = (kind: Kind, id: number) => {
+  let best = 0
+  let bestScore = -1
+  for (let n = 0; n < 8; n++) {
+    // The moon keeps to the upper wall.
+    const a = kind === 'moon' ? rand(-2.6, -0.5) : rand(0, 2 * Math.PI)
+    let same = Math.PI
+    let any = Math.PI
+    spots.forEach((s, j) => {
+      if (j === id || !s) return
+      const d = gap(a, s.a)
+      if (s.kind === kind) same = Math.min(same, d)
+      any = Math.min(any, d)
+    })
+    const score = same + 0.3 * any
+    if (score > bestScore) [best, bestScore] = [a, score]
+  }
+  spots[id] = { kind, a: best }
+  return best
+}
+const lane = (kind: Kind, id: number): CSSProperties => {
+  const a = pickAngle(kind, id)
   const [x, y] = wall(a)
   if (kind === 'sparkle') {
     const r = rand(0.25, 1)
@@ -57,31 +87,41 @@ const lane = (kind: Kind): CSSProperties => {
   }
   return FLAT.has(kind) ? { translate: at(x, y), rotate: lieOnWall(a) } : { translate: at(x, y) }
 }
+// How many of each kind fly at once: the numbers below scaled by DENSITY
+// (0.8 flies a fifth fewer).
+const DENSITY = 0.8
+const count = (n: number) => Math.max(1, Math.round(n * DENSITY))
+// `count` pieces cycling through `kinds`, so each kind appears at least once.
+const cycle = <K extends Kind>(kinds: K[], n: number) => Array.from({ length: count(n) }, (_, i) => kinds[i % kinds.length])
 const PIECES: Deco[] = [
-  ...Array.from({ length: 32 }, (_, i) => ({ kind: 'sparkle' as const, s: rand(0.4, 0.9), t: rand(14, 22), c: SPARKLE_COLORS[i % 4] })),
+  ...Array.from({ length: count(32) }, (_, i) => ({ kind: 'sparkle' as const, s: rand(0.4, 0.9), t: rand(14, 22), c: SPARKLE_COLORS[i % 4] })),
   { kind: 'moon', s: 5, t: 29 },
-  ...Array.from({ length: 5 }, () => ({ kind: 'star' as const, s: rand(1.6, 2.8), t: rand(14, 20) })),
-  ...Array.from({ length: 12 }, () => ({ kind: 'dash' as const, s: rand(1.4, 2.2), t: rand(9.5, 13) })),
-  ...Array.from({ length: 10 }, () => ({ kind: 'dot' as const, s: rand(1, 1.6), t: rand(11, 16.5) })),
-  ...Array.from({ length: 6 }, () => ({ kind: 'wave' as const, s: rand(2.2, 3), t: rand(9.5, 13) })),
-  ...Array.from({ length: 8 }, () => ({ kind: 'line' as const, s: rand(0.5, 0.8), t: rand(9.5, 13) })),
-  ...Array.from({ length: 6 }, () => ({ kind: 'swirl' as const, s: rand(2.5, 3.5), t: rand(9.5, 13) })),
-  ...Array.from({ length: 4 }, () => ({ kind: 'zigzag' as const, s: rand(1.4, 2), t: rand(9.5, 13) })),
-  // Two of each plain shape.
-  ...SHAPES.flatMap((kind) => Array.from({ length: 2 }, () => ({ kind, s: rand(1.2, 2.2), t: rand(12, 18) }))),
-  // Two of each music symbol.
-  ...MUSIC.flatMap((kind) => Array.from({ length: 2 }, () => ({ kind, s: rand(2, 3.2), t: rand(14, 20) }))),
+  ...Array.from({ length: count(5) }, () => ({ kind: 'star' as const, s: rand(1.6, 2.8), t: rand(14, 20) })),
+  ...Array.from({ length: count(12) }, () => ({ kind: 'dash' as const, s: rand(1.4, 2.2), t: rand(9.5, 13) })),
+  ...Array.from({ length: count(10) }, () => ({ kind: 'dot' as const, s: rand(1, 1.6), t: rand(11, 16.5) })),
+  ...Array.from({ length: count(8) }, () => ({ kind: 'wave' as const, s: rand(3.1, 4.2), t: rand(9.5, 13) })),
+  ...Array.from({ length: count(8) }, () => ({ kind: 'line' as const, s: rand(0.5, 0.8), t: rand(9.5, 13) })),
+  ...Array.from({ length: count(6) }, () => ({ kind: 'swirl' as const, s: rand(2.5, 3.5), t: rand(9.5, 13) })),
+  ...Array.from({ length: count(4) }, () => ({ kind: 'zigzag' as const, s: rand(1.4, 2), t: rand(9.5, 13) })),
+  // The plain shapes [2 each] and music symbols [2 each], every kind at least once.
+  ...cycle(SHAPES, 2 * SHAPES.length).map((kind) => ({ kind, s: rand(1.2, 2.2), t: rand(12, 18) })),
+  ...cycle(MUSIC, 2 * MUSIC.length).map((kind) => ({ kind, s: rand(2, 3.2), t: rand(14, 20) })),
 ]
 // No per-piece start delay: in Chrome, differing start times make every flight
 // need main-thread frames (~6% CPU idle); with one start time they run fully on
 // the GPU, and the different speeds spread them out within seconds.
 // Every piece also gets a random size (0.6 to 1.5 times its kind's) and colour.
-const DECOR = PIECES.map((d) => ({
+const DECOR = PIECES.map((d, i) => ({
   ...d,
   s: d.s * rand(0.6, 1.5),
   fill: d.kind === 'sparkle' ? undefined : FILLS[Math.floor(Math.random() * FILLS.length)],
-  place: lane(d.kind),
+  // Waveforms: which of the two tracks it shows (see .deco-wave in App.css).
+  track: d.kind === 'wave' ? 1 + Math.floor(Math.random() * 2) : undefined,
+  place: lane(d.kind, i),
 }))
+// A waveform is cut into bands along its length, so a swell can roll up it
+// (see .deco-wave in App.css: the count there must match).
+const WAVE_BANDS = Array.from({ length: 10 }, (_, i) => <span key={i} />)
 const RELANE = new Set<Kind>(['sparkle', 'star', 'moon', ...MUSIC, ...SHAPES])
 
 // The intro plays on the first load, then not again until INTRO_EVERY_MS has
@@ -106,15 +146,27 @@ const PLAY_INTRO = shouldPlayIntro()
 const Sky = memo(function Sky() {
   return (
     <div className="sky" aria-hidden="true">
+      <Ribbons />
       <div className="tunnel">
-        {DECOR.map(({ kind, s, t, c, fill, place }, i) => (
+        {DECOR.map(({ kind, s, t, c, fill, track, place }, i) => (
           <i
             key={i}
             className={`deco deco-${kind}${FLAT.has(kind) ? ' is-flat' : ''}`}
-            style={{ '--s': `${s}cqw`, '--t': `${t}s`, '--c': c, '--fill': fill, ...place } as CSSProperties}
+            style={
+              {
+                '--s': `${s}cqw`,
+                '--t': `${t}s`,
+                '--c': c,
+                '--fill': fill,
+                '--wa': track && `var(--wave-${track})`,
+                ...place,
+              } as CSSProperties
+            }
             // A new spot (and, lying flat, the tilt that goes with it).
-            onAnimationIteration={RELANE.has(kind) ? (e) => Object.assign(e.currentTarget.style, lane(kind)) : undefined}
-          />
+            onAnimationIteration={RELANE.has(kind) ? (e) => Object.assign(e.currentTarget.style, lane(kind, i)) : undefined}
+          >
+            {kind === 'wave' && WAVE_BANDS}
+          </i>
         ))}
       </div>
     </div>
@@ -172,6 +224,7 @@ export default function App() {
       <div className={`device${intro ? ' is-intro' : ''}`}>
         <div className="shell" aria-hidden="true" />
         <Sky />
+        <div className="rim" aria-hidden="true" />
         <div className="bezel" aria-hidden="true" />
         <header className="brand">
           <h1 className="brand-name">Kai Castro</h1>
