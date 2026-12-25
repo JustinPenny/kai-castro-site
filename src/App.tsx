@@ -25,9 +25,9 @@ const SHAPES: Shape[] = ['triangle', 'diamond', 'ring', 'square', 'plus']
 const FLAT = new Set<Kind>(['star', 'moon', 'dash', 'dot', 'wave', 'line', 'swirl', 'zigzag', ...MUSIC, ...SHAPES])
 type Deco = { kind: Kind; s: number; t: number; c?: string }
 // Each piece (bar sparkles, which have their own colours) gets one of these at random.
-const FILLS = ['gold', 'black', 'plum'].map((f) => `var(--${f}-fill)`)
+const FILLS = ['gold', 'black'].map((f) => `var(--${f}-fill)`)
 // White is kept for the morphing ribbons (Ribbons.tsx); even the sparkles' glints aren't white.
-const SPARKLE_COLORS = ['#ffe6a6', '#ffe6a6', '#8fe0ff', '#ffb6f0']
+const SPARKLE_COLORS = ['#ffe6a6', '#ffd56b', '#ffe6a6', '#ffd56b']
 const rand = (min: number, max: number) => min + Math.random() * (max - min)
 // The corridor's cross-section, in cqw from the vanishing point: half-width,
 // and height above and below (the egg is fuller at the top, like the shell).
@@ -93,19 +93,26 @@ const DENSITY = 0.8
 const count = (n: number) => Math.max(1, Math.round(n * DENSITY))
 // `count` pieces cycling through `kinds`, so each kind appears at least once.
 const cycle = <K extends Kind>(kinds: K[], n: number) => Array.from({ length: count(n) }, (_, i) => kinds[i % kinds.length])
-const PIECES: Deco[] = [
+const NON_MUSIC: Deco[] = [
   ...Array.from({ length: count(32) }, (_, i) => ({ kind: 'sparkle' as const, s: rand(0.4, 0.9), t: rand(14, 22), c: SPARKLE_COLORS[i % 4] })),
   { kind: 'moon', s: 5, t: 29 },
   ...Array.from({ length: count(5) }, () => ({ kind: 'star' as const, s: rand(1.6, 2.8), t: rand(14, 20) })),
   ...Array.from({ length: count(12) }, () => ({ kind: 'dash' as const, s: rand(1.4, 2.2), t: rand(9.5, 13) })),
   ...Array.from({ length: count(10) }, () => ({ kind: 'dot' as const, s: rand(1, 1.6), t: rand(11, 16.5) })),
-  ...Array.from({ length: count(8) }, () => ({ kind: 'wave' as const, s: rand(3.1, 4.2), t: rand(9.5, 13) })),
   ...Array.from({ length: count(8) }, () => ({ kind: 'line' as const, s: rand(0.5, 0.8), t: rand(9.5, 13) })),
   ...Array.from({ length: count(6) }, () => ({ kind: 'swirl' as const, s: rand(2.5, 3.5), t: rand(9.5, 13) })),
   ...Array.from({ length: count(4) }, () => ({ kind: 'zigzag' as const, s: rand(1.4, 2), t: rand(9.5, 13) })),
-  // The plain shapes [2 each] and music symbols [2 each], every kind at least once.
+  // The plain shapes [2 each], every kind at least once.
   ...cycle(SHAPES, 2 * SHAPES.length).map((kind) => ({ kind, s: rand(1.2, 2.2), t: rand(12, 18) })),
-  ...cycle(MUSIC, 2 * MUSIC.length).map((kind) => ({ kind, s: rand(2, 3.2), t: rand(14, 20) })),
+]
+// Non-music pieces (sparkles, moon, stars, road markings, shapes) are off for
+// now; set SHOW_NON_MUSIC to true to bring them back.
+const SHOW_NON_MUSIC = false
+const PIECES: Deco[] = [
+  // Music pieces at 1.2x their old numbers (8 waveforms, 2 per symbol).
+  ...Array.from({ length: count(8 * 1.2) }, () => ({ kind: 'wave' as const, s: rand(3.1, 4.2), t: rand(9.5, 13) })),
+  ...cycle(MUSIC, 2 * 1.2 * MUSIC.length).map((kind) => ({ kind, s: rand(2, 3.2), t: rand(14, 20) })),
+  ...(SHOW_NON_MUSIC ? NON_MUSIC : []),
 ]
 // No per-piece start delay: in Chrome, differing start times make every flight
 // need main-thread frames (~6% CPU idle); with one start time they run fully on
