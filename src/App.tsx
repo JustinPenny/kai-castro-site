@@ -110,7 +110,8 @@ const NON_MUSIC: Deco[] = [
 const SHOW_NON_MUSIC = false
 const PIECES: Deco[] = [
   // Music pieces at 1.2x their old numbers (8 waveforms, 2 per symbol).
-  ...Array.from({ length: count(8 * 1.2) }, () => ({ kind: 'wave' as const, s: rand(3.1, 4.2), t: rand(9.5, 13) })),
+  // ?nowaves: temporary phone diagnostic, see Ribbons.tsx.
+  ...Array.from({ length: new URLSearchParams(location.search).has('nowaves') ? 0 : count(8 * 1.2) }, () => ({ kind: 'wave' as const, s: rand(3.1, 4.2), t: rand(9.5, 13) })),
   ...cycle(MUSIC, 2 * 1.2 * MUSIC.length).map((kind) => ({ kind, s: rand(2, 3.2), t: rand(14, 20) })),
   ...(SHOW_NON_MUSIC ? NON_MUSIC : []),
 ]
