@@ -33,7 +33,11 @@ def uri(up, dn):
     w = lambda v: min(9.6, v * 9.4) + 0.3  # 0.3: the thin centre line
     left = [f"{10 - w(v):.1f} {i * dy:.1f}" for i, v in enumerate(up)]
     right = [f"{10 + w(v):.1f} {i * dy:.1f}" for i, v in reversed(list(enumerate(dn)))]
-    s = ("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 120' preserveAspectRatio='none'>"
+    # The black gradient (--black-fill, at 135deg) drawn inside the SVG, so
+    # the band is a plain image, not a CSS mask (see App.css).
+    s = ("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 120' preserveAspectRatio='none' fill='url(#f)'>"
+         "<defs><linearGradient id='f' gradientUnits='userSpaceOnUse' x1='0' y1='0' x2='70' y2='70'>"
+         "<stop stop-color='#3b4154'/><stop offset='.5' stop-color='#171b26'/><stop offset='1' stop-color='#06080e'/></linearGradient></defs>"
          f"<path d='M{'L'.join(left + right)}Z'/></svg>")
     return 'data:image/svg+xml,' + urllib.parse.quote(s, safe="/:=' ,.-")
 import math
@@ -89,10 +93,9 @@ css.append(f"""}}
   width: 100%;
   top: calc(var(--h) * var(--i) / {BANDS});
   height: calc(var(--h) / {BANDS} + 1px); /* + 1px: no hairline between bands */
-  /* The black gradient and the track both span the whole piece; each band
-     shows its own slice of them. */
-  background: var(--black-fill) 0 calc(var(--h) * var(--i) / -{BANDS}) / var(--s) var(--h) no-repeat;
-  mask: var(--wa, var(--wave-1)) 0 calc(var(--h) * var(--i) / -{BANDS}) / var(--s) var(--h) no-repeat;
+  /* The track (an image with the black gradient drawn in, like the music
+     symbols) spans the whole piece; each band shows its own slice of it. */
+  background: var(--wa, var(--wave-1)) 0 calc(var(--h) * var(--i) / -{BANDS}) / var(--s) var(--h) no-repeat;
   animation: wave-0 {loop:g}s linear infinite;
 }}
 """)

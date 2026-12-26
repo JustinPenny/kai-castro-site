@@ -1,6 +1,6 @@
 import { memo, useEffect, useRef, useState, type CSSProperties } from 'react'
 import Screen, { type Nav } from './Screen'
-import Ribbons from './Ribbons'
+import SkyVideo from './SkyVideo'
 import logo from './assets/bird-logo.svg'
 
 // The sky is a tunnel (see .sky / .deco in App.css): an egg-shaped corridor,
@@ -24,9 +24,12 @@ const SHAPES: Shape[] = ['triangle', 'diamond', 'ring', 'square', 'plus']
 // Everything riding the wall lies flat against it; only sparkles float free.
 const FLAT = new Set<Kind>(['star', 'moon', 'dash', 'dot', 'wave', 'line', 'swirl', 'zigzag', ...MUSIC, ...SHAPES])
 type Deco = { kind: Kind; s: number; t: number; c?: string }
-// Each piece (bar sparkles, which have their own colours) gets one of these at random.
-const FILLS = ['gold', 'black'].map((f) => `var(--${f}-fill)`)
-// White is kept for the morphing ribbons (Ribbons.tsx); even the sparkles' glints aren't white.
+// Each piece (bar sparkles, which have their own colours) gets one of these at
+// random: --fill (var(--gold-fill) etc.), or for music symbols --img, the
+// symbol's own image in that colour (see App.css).
+const COLORS = ['gold', 'black']
+const IS_MUSIC = new Set<Kind>(MUSIC)
+// White is kept for the morphing ribbons (SkyVideo.tsx); even the sparkles' glints aren't white.
 const SPARKLE_COLORS = ['#ffe6a6', '#ffd56b', '#ffe6a6', '#ffd56b']
 const rand = (min: number, max: number) => min + Math.random() * (max - min)
 // The corridor's cross-section, in cqw from the vanishing point: half-width,
@@ -110,7 +113,7 @@ const NON_MUSIC: Deco[] = [
 const SHOW_NON_MUSIC = false
 const PIECES: Deco[] = [
   // Music pieces at 1.2x their old numbers (8 waveforms, 2 per symbol).
-  // ?nowaves: temporary phone diagnostic, see Ribbons.tsx.
+  // ?nowaves: temporary phone diagnostic, see SkyVideo.tsx.
   ...Array.from({ length: new URLSearchParams(location.search).has('nowaves') ? 0 : count(8 * 1.2) }, () => ({ kind: 'wave' as const, s: rand(3.1, 4.2), t: rand(9.5, 13) })),
   ...cycle(MUSIC, 2 * 1.2 * MUSIC.length).map((kind) => ({ kind, s: rand(2, 3.2), t: rand(14, 20) })),
   ...(SHOW_NON_MUSIC ? NON_MUSIC : []),
@@ -122,7 +125,7 @@ const PIECES: Deco[] = [
 const DECOR = PIECES.map((d, i) => ({
   ...d,
   s: d.s * rand(0.6, 1.5),
-  fill: d.kind === 'sparkle' ? undefined : FILLS[Math.floor(Math.random() * FILLS.length)],
+  color: d.kind === 'sparkle' ? undefined : COLORS[Math.floor(Math.random() * COLORS.length)],
   // Waveforms: which of the two tracks it shows (see .deco-wave in App.css).
   track: d.kind === 'wave' ? 1 + Math.floor(Math.random() * 2) : undefined,
   place: lane(d.kind, i),
@@ -154,9 +157,9 @@ const PLAY_INTRO = shouldPlayIntro()
 const Sky = memo(function Sky() {
   return (
     <div className="sky" aria-hidden="true">
-      <Ribbons />
+      <SkyVideo />
       <div className="tunnel">
-        {DECOR.map(({ kind, s, t, c, fill, track, place }, i) => (
+        {DECOR.map(({ kind, s, t, c, color, track, place }, i) => (
           <i
             key={i}
             className={`deco deco-${kind}${FLAT.has(kind) ? ' is-flat' : ''}`}
@@ -165,7 +168,8 @@ const Sky = memo(function Sky() {
                 '--s': `${s}cqw`,
                 '--t': `${t}s`,
                 '--c': c,
-                '--fill': fill,
+                '--fill': color && !IS_MUSIC.has(kind) ? `var(--${color}-fill)` : undefined,
+                '--img': color && IS_MUSIC.has(kind) ? `var(--${color}-img)` : undefined,
                 '--wa': track && `var(--wave-${track})`,
                 ...place,
               } as CSSProperties
